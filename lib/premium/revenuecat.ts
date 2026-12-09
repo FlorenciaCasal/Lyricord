@@ -2,6 +2,7 @@ import {
   findUserByRevenueCatAppUserId,
   getRevenueCatEntitlementCheckpoint,
   upsertRevenueCatEntitlement,
+  isDeletedRevenueCatAppUserId,
 } from "@/lib/premium/entitlements";
 import {
   deriveRevenueCatEntitlementStatus,
@@ -13,6 +14,7 @@ import {
   shouldApplyRevenueCatEvent,
   type RevenueCatWebhookPayload,
 } from "@/lib/premium/revenuecat-rules";
+import { requeueRevenueCatDeletionForAppUserIds } from "@/lib/account-deletion/revenuecat";
 
 export type { RevenueCatWebhookEvent, RevenueCatWebhookPayload } from "@/lib/premium/revenuecat-rules";
 
@@ -23,6 +25,7 @@ export type RevenueCatProcessResult =
       reason:
         | "invalid-payload"
         | "missing-user"
+        | "deleted-account"
         | "not-premium-entitlement"
         | "duplicate-event"
         | "stale-event";
@@ -38,9 +41,19 @@ export async function processRevenueCatWebhookPayload(
   const appUserIds = getRevenueCatCandidateAppUserIds(event);
   const users = await Promise.all(appUserIds.map(findUserByRevenueCatAppUserId));
   const user = users.find(Boolean);
-  if (!user) return { processed: false, reason: "missing-user" };
+  if (!user) {
+    const deleted = await Promise.all(appUserIds.map(isDeletedRevenueCatAppUserId));
+    if (deleted.some(Boolean)) {
+      await requeueRevenueCatDeletionForAppUserIds(appUserIds);
+      return { processed: false, reason: "deleted-account" };
+    }
+    return { processed: false, reason: "missing-user" };
+  }
 
-  const appUserId = revenueCatStringOrNull(event.app_user_id) ?? user.id;
+  // Guardamos el identificador de la cuenta vigente. Un restore puede incluir
+  // aliases de una cuenta eliminada, pero nunca debe volver a asociar ese ID
+  // técnico antiguo al perfil nuevo.
+  const appUserId = user.id;
   const checkpoint = await getRevenueCatEntitlementCheckpoint(user.id, REVENUECAT_PREMIUM_ENTITLEMENT_ID);
   const eventApplication = shouldApplyRevenueCatEvent(checkpoint, event);
   if (!eventApplication.apply) return { processed: false, reason: eventApplication.reason };

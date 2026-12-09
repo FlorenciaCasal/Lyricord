@@ -63,11 +63,21 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.sub = user.id;
         token.email = user.email;
+      } else if (token.sub) {
+        const account = await prisma.user.findUnique({ where: { id: token.sub }, select: { id: true } });
+        if (!account) {
+          delete token.sub;
+          delete token.email;
+        }
       }
 
       return token;
     },
     async session({ session, token }) {
+      if (!token.sub) {
+        delete session.user;
+        return session;
+      }
       if (session.user && token.sub) {
         session.user.id = token.sub;
       }

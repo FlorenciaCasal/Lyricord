@@ -1,5 +1,5 @@
 import { rotateMobileSession } from "@/lib/mobile-api/auth";
-import { mobileApiError } from "@/lib/mobile-api/errors";
+import { mobileAccountDeleted, mobileApiError } from "@/lib/mobile-api/errors";
 
 export async function POST(request: Request) {
   try {
@@ -10,11 +10,12 @@ export async function POST(request: Request) {
       return mobileApiError(400, "INVALID_REQUEST", "Refresh token inválido.");
     }
 
-    const tokens = await rotateMobileSession(body.refreshToken);
-    if (!tokens) {
+    const result = await rotateMobileSession(body.refreshToken);
+    if (result.status === "account-deleted") return mobileAccountDeleted(result.ownerUserId);
+    if (result.status === "invalid") {
       return mobileApiError(401, "UNAUTHORIZED", "La sesión venció. Iniciá sesión nuevamente.");
     }
-    return Response.json(tokens);
+    return Response.json(result.tokens);
   } catch (error) {
     console.error("Mobile refresh API: error inesperado.", { error });
     return mobileApiError(500, "INTERNAL_ERROR", "No pudimos renovar la sesión.");

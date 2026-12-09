@@ -215,13 +215,13 @@ export function LibraryScreen({ navigation }: Props) {
         : () => null,
       headerRight: user
         ? () => (
-          <Pressable onPress={() => void signOut()} hitSlop={12}>
-            <Text style={styles.logout}>Salir</Text>
+          <Pressable onPress={() => navigation.navigate("Account")} hitSlop={12}>
+            <Text style={styles.logout}>Cuenta</Text>
           </Pressable>
         )
         : () => null,
     });
-  }, [navigation, premium?.entitlements.premium, signOut, user]);
+  }, [navigation, premium?.entitlements.premium, user]);
 
   if (loading) return <View style={styles.center}><ActivityIndicator color={colors.green} size="large" /></View>;
 

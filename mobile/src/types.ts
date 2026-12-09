@@ -52,6 +52,8 @@ export type SongVersionCreateValues = {
 export type RootStackParamList = {
   Welcome: undefined;
   Login: { fromWelcome?: boolean; fromLibrary?: boolean; initialMode?: "access" | "form" } | undefined;
+  Register: { fromLibrary?: boolean } | undefined;
+  Account: undefined;
   Library: undefined;
   SongDetail: { songId: string; title: string };
   SongForm:

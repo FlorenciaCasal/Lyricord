@@ -1,6 +1,6 @@
 import { extractTextFromImage } from "@/lib/google-vision";
 import { mobileApiError } from "@/lib/mobile-api/errors";
-import { getMobileUserId } from "@/lib/mobile-api/request-auth";
+import { authorizeMobileRequest } from "@/lib/mobile-api/request-auth";
 import { validateOcrImageFile } from "@/lib/ocr-upload";
 import { executeOcrWithReservedQuota } from "@/lib/premium/ocr-execution";
 import { releaseOcrUsage, reserveOcrUsage } from "@/lib/usage";
@@ -8,8 +8,9 @@ import { releaseOcrUsage, reserveOcrUsage } from "@/lib/usage";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const userId = getMobileUserId(request);
-  if (!userId) return mobileApiError(401, "UNAUTHORIZED", "Sesion invalida o vencida.");
+  const authorization = await authorizeMobileRequest(request);
+  if ("response" in authorization) return authorization.response;
+  const { userId } = authorization;
 
   try {
     const formData = (await request.formData().catch(() => null)) as FormData | null;

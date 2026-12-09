@@ -566,6 +566,22 @@ export class LocalSongRepository implements SongRepository {
     return row?.count ?? 0;
   }
 
+  async purgeOwnerData(ownerUserId: string) {
+    const normalizedOwner = ownerUserId.trim();
+    if (!normalizedOwner) throw new Error("Falta el propietario que querés eliminar.");
+    return runInTransaction(this.database, async (transaction) => {
+      await transaction.runAsync(
+        "DELETE FROM song_sync_deletion_conflicts WHERE owner_user_id = ?",
+        normalizedOwner,
+      );
+      const result = await transaction.runAsync(
+        "DELETE FROM local_songs WHERE owner_user_id = ?",
+        normalizedOwner,
+      );
+      return { deletedSongs: result.changes };
+    });
+  }
+
   async listPendingSyncSongs(ownerUserId: string) {
     const rows = await this.database.getAllAsync<LocalSongRow>(
       `SELECT * FROM local_songs

@@ -113,3 +113,28 @@ model RevenueCatEntitlement {
   @@index([originalTransactionId])
   @@index([status, expiresAt])
 }
+
+model AccountDeletionRequest {
+  id                    String    @id @default(cuid())
+  userId                String    @unique
+  revenueCatAppUserId   String
+  revenueCatStatus      String    @default("pending")
+  revenueCatAttempts    Int       @default(0)
+  revenueCatNextAttemptAt DateTime @default(now())
+  revenueCatLastError   String?
+  revenueCatCompletedAt DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedMobileSessions DeletedMobileSession[]
+
+  @@index([revenueCatStatus, revenueCatNextAttemptAt])
+}
+
+model DeletedMobileSession {
+  tokenHash                String   @id
+  accountDeletionRequestId String
+  createdAt                DateTime @default(now())
+  accountDeletionRequest   AccountDeletionRequest @relation(fields: [accountDeletionRequestId], references: [id], onDelete: Cascade)
+
+  @@index([accountDeletionRequestId])
+}

@@ -162,3 +162,35 @@ test("linked ownership persists after reopening and stays private after logout",
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("account deletion cleanup removes only the deleted owner and preserves anonymous and foreign songs", async () => {
+  const database = new NodeLocalSongDatabase();
+  try {
+    const repository = await createLocalSongRepository(database);
+    const anonymous = await repository.createSong(song("Anónima"));
+    const ownerSong = await repository.forOwner(OWNER_1).createSong(song("Propia"));
+    const ownerVersion = await repository.forOwner(OWNER_1).createVersion(ownerSong.id, {
+      versionName: "Versión propia",
+      key: "D",
+      content: "D A",
+    });
+    const foreign = await repository.forOwner(OWNER_2).createSong(song("Ajena"));
+
+    const result = await repository.purgeOwnerData(OWNER_1);
+    assert.equal(result.deletedSongs, 2);
+    await assert.rejects(() => repository.getSyncRecord(ownerSong.id));
+    await assert.rejects(() => repository.getSyncRecord(ownerVersion.id));
+    assert.equal((await repository.getSyncRecord(anonymous.id)).ownerUserId, null);
+    assert.equal((await repository.getSyncRecord(foreign.id)).ownerUserId, OWNER_2);
+    const guestIds = (await repository.forOwner(null).listSongs()).map(({ id }) => id);
+    assert.equal(guestIds.includes(anonymous.id), true);
+    assert.equal(guestIds.includes(ownerSong.id), false);
+    assert.equal(guestIds.includes(ownerVersion.id), false);
+    const foreignViewIds = (await repository.forOwner(OWNER_2).listSongs()).map(({ id }) => id);
+    assert.equal(foreignViewIds.includes(foreign.id), true);
+    assert.equal(foreignViewIds.includes(anonymous.id), true);
+    assert.equal(foreignViewIds.includes(ownerSong.id), false);
+  } finally {
+    database.close();
+  }
+});

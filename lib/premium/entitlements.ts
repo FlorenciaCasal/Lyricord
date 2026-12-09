@@ -35,6 +35,13 @@ export async function findUserByRevenueCatAppUserId(appUserId: string) {
   });
 }
 
+export async function isDeletedRevenueCatAppUserId(appUserId: string) {
+  return Boolean(await prisma.accountDeletionRequest.findFirst({
+    where: { OR: [{ userId: appUserId }, { revenueCatAppUserId: appUserId }] },
+    select: { id: true },
+  }));
+}
+
 export async function getRevenueCatEntitlementCheckpoint(userId: string, entitlementId: string) {
   return prisma.revenueCatEntitlement.findUnique({
     where: {

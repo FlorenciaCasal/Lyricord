@@ -5,6 +5,7 @@ export type MobileApiErrorCode =
   | "VALIDATION_ERROR"
   | "INVALID_CREDENTIALS"
   | "UNAUTHORIZED"
+  | "ACCOUNT_DELETED"
   | "NOT_FOUND"
   | "CONFLICT"
   | "LIMIT_REACHED"
@@ -17,4 +18,11 @@ export function mobileApiError(
   message: string,
 ) {
   return NextResponse.json({ error: { code, message } }, { status });
+}
+
+export function mobileAccountDeleted(ownerUserId: string) {
+  return NextResponse.json(
+    { error: { code: "ACCOUNT_DELETED", message: "La cuenta fue eliminada.", ownerUserId } },
+    { status: 410 },
+  );
 }

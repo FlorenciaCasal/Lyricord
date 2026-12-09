@@ -36,8 +36,21 @@ export default function PrivacyPage() {
             y prevención de abuso. Evitamos registrar secretos o credenciales.
           </p>
           <p>
-            Para pedir baja, corrección o eliminación de datos, escribinos al
-            email de contacto publicado en la app o en el dominio del servicio.
+            Podés eliminar definitivamente tu cuenta y los datos vinculados desde
+            Musum, en Biblioteca → Cuenta → Eliminar mi cuenta. La eliminación de
+            la cuenta no cancela automáticamente una suscripción administrada por
+            Apple; la app ofrece un acceso directo para gestionarla.
+          </p>
+          <p>
+            Después de eliminarla podemos conservar únicamente identificadores
+            técnicos mínimos necesarios para completar eliminaciones pendientes en
+            proveedores, invalidar sesiones anteriores y evitar que una cuenta
+            eliminada se reactive por una sincronización tardía.
+          </p>
+          <p>
+            El correo de soporte sigue disponible si necesitás asistencia para
+            acceder, corregir datos o comprender el proceso de eliminación, pero
+            no es un requisito para eliminar tu cuenta.
           </p>
         </div>
         <BackButton

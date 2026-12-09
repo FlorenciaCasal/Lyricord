@@ -34,6 +34,15 @@ export function getConfiguredRegistrationUrl() {
   return configuredRegistrationUrl;
 }
 
+export function getConfiguredPasswordResetUrl() {
+  if (!configuredRegistrationUrl) return null;
+  const url = new URL(configuredRegistrationUrl);
+  url.pathname = "/forgot-password";
+  url.search = "";
+  url.hash = "";
+  return url.toString();
+}
+
 export function getApiUrl() {
   if (!configuredApiUrl) {
     throw new Error("Falta EXPO_PUBLIC_API_URL en mobile/.env.local.");

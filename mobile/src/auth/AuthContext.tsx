@@ -9,7 +9,11 @@ type AuthContextValue = {
   premium: PremiumStatus | null;
   refreshPremium: () => Promise<PremiumStatus>;
   signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string, confirmPassword: string, acceptTerms: boolean) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
+  deletedAccountOwnerId: string | null;
+  completeDeletedAccountCleanup: (ownerUserId: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -38,6 +42,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [status, setStatus] = useState<AuthContextValue["status"]>("loading");
   const [user, setUser] = useState<User | null>(null);
   const [premium, setPremium] = useState<PremiumStatus | null>(null);
+  const [deletedAccountOwnerId, setDeletedAccountOwnerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void api.getPendingDeletedAccountOwner().then(setDeletedAccountOwnerId);
+    return api.onAccountDeleted((ownerUserId) => {
+      setDeletedAccountOwnerId(ownerUserId);
+      setUser(null);
+      setPremium(null);
+      setStatus("unauthenticated");
+      void safelyResetRevenueCatUser();
+    });
+  }, []);
 
   useEffect(() => {
     api.restoreSession()
@@ -56,6 +72,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     status,
     user,
     premium,
+    deletedAccountOwnerId,
     async refreshPremium() {
       const status = await api.getPremiumStatus();
       setPremium(status);
@@ -68,6 +85,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setPremium(session.premium);
       setStatus("authenticated");
     },
+    async signUp(email, password, confirmPassword, acceptTerms) {
+      const session = await api.register(email, password, confirmPassword, acceptTerms);
+      await safelyIdentifyRevenueCatUser(session.user.id);
+      setUser(session.user);
+      setPremium(session.premium);
+      setStatus("authenticated");
+    },
     async signOut() {
       await safelyResetRevenueCatUser();
       await api.logout();
@@ -75,7 +99,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setPremium(null);
       setStatus("unauthenticated");
     },
-  }), [premium, status, user]);
+    async deleteAccount(password) {
+      await api.deleteAccount(password);
+      await safelyResetRevenueCatUser();
+      setUser(null);
+      setPremium(null);
+      setStatus("unauthenticated");
+    },
+    async completeDeletedAccountCleanup(ownerUserId) {
+      await api.completeDeletedAccountCleanup(ownerUserId);
+      setDeletedAccountOwnerId((current) => current === ownerUserId ? null : current);
+    },
+  }), [deletedAccountOwnerId, premium, status, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
