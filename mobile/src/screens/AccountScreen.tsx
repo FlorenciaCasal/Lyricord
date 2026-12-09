@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
-import { getRevenueCatErrorMessage, restorePremiumPurchases } from "../billing/revenueCat";
+import { getRevenueCatErrorMessage, logRevenueCatDiagnostic, restorePremiumPurchases } from "../billing/revenueCat";
 import { useAutomaticSongSync } from "../data/songs/sync/AutomaticSongSyncProvider";
 import { colors } from "../theme";
 import type { RootStackParamList } from "../types";
@@ -30,6 +30,7 @@ export function AccountScreen({ navigation }: Props) {
       await refreshPremium();
       setMessage(result.customerInfoHasPremium ? "Tu compra Premium quedó restaurada." : "No encontramos una suscripción Premium activa.");
     } catch (reason) {
+      logRevenueCatDiagnostic("restore-purchases-from-account", reason);
       setError(getRevenueCatErrorMessage(reason));
     } finally { setBusy(null); }
   }

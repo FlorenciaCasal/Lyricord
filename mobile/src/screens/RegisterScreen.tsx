@@ -1,6 +1,18 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useHeaderHeight } from "@react-navigation/elements";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
 import { colors } from "../theme";
@@ -11,6 +23,7 @@ type Props = NativeStackScreenProps<RootStackParamList, "Register">;
 
 export function RegisterScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const { signUp } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,12 +48,17 @@ export function RegisterScreen({ navigation, route }: Props) {
   }
 
   return (
-    <ScrollView
+    <KeyboardAvoidingView
       style={styles.root}
-      contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) }]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
     >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
       <Text style={styles.title}>Creá tu cuenta</Text>
       <Text style={styles.subtitle}>Respaldá tu repertorio y accedé desde tus dispositivos. Podés seguir usando Musum sin cuenta.</Text>
       <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={colors.muted} keyboardType="email-address" autoCapitalize="none" autoComplete="email" editable={!pending} />
@@ -66,12 +84,14 @@ export function RegisterScreen({ navigation, route }: Props) {
       <Pressable disabled={pending} onPress={() => navigation.goBack()} style={styles.secondary}>
         <Text style={styles.secondaryText}>Ya tengo cuenta</Text>
       </Pressable>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1 },
   content: { width: "100%", maxWidth: 560, alignSelf: "center", padding: 24, gap: 16 },
   title: { color: colors.text, fontSize: 30, fontWeight: "800" },
   subtitle: { color: colors.muted, fontSize: 16, lineHeight: 23, marginBottom: 8 },

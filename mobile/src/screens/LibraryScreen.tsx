@@ -357,7 +357,11 @@ export function LibraryScreen({ navigation }: Props) {
             >
               <Text style={styles.newButtonText}>+ Agregar canción</Text>
             </Pressable>
-            <Text style={styles.emptyHint}>Pegá una letra con acordes o escribila. No necesitás una cuenta para empezar.</Text>
+            <Text style={styles.emptyHint}>
+              {user
+                ? "Pegá una letra con acordes o escribila."
+                : "Pegá una letra con acordes o escribila. No necesitás una cuenta para empezar."}
+            </Text>
           </View>
         )
       )}

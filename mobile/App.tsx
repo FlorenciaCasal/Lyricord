@@ -92,7 +92,15 @@ function RootNavigator() {
       >
         <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="Register" component={RegisterScreen} options={{ title: "Crear cuenta" }} />
+        <Stack.Screen
+          name="Register"
+          component={RegisterScreen}
+          options={{
+            title: "Crear cuenta",
+            headerBackTitle: "Volver",
+            headerBackButtonDisplayMode: "default",
+          }}
+        />
         <Stack.Screen name="Account" component={AccountScreen} options={{ title: "Mi cuenta" }} />
         <Stack.Screen name="Library" component={LibraryScreen} options={{ title: "Musum" }} />
         <Stack.Screen name="Premium" component={PremiumScreen} options={{ title: "Premium" }} />

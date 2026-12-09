@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   getRevenueCatAvailability,
   getRevenueCatErrorMessage,
+  logRevenueCatDiagnostic,
   loadPremiumPackages,
   purchasePremiumPackage,
   restorePremiumPurchases,
@@ -101,6 +102,7 @@ export function PremiumScreen({ navigation }: Props) {
         setError("No encontramos los planes mensual y anual.");
       }
     } catch (reason) {
+      logRevenueCatDiagnostic("load-offerings", reason);
       setError(getRevenueCatErrorMessage(reason));
     } finally {
       setLoadingOfferings(false);
@@ -135,6 +137,7 @@ export function PremiumScreen({ navigation }: Props) {
       const result = await purchasePremiumPackage(user.id, selectedPackage);
       await refreshBackendAfterRevenueCatChange(result.customerInfoHasPremium);
     } catch (reason) {
+      logRevenueCatDiagnostic(`purchase-${kind}`, reason);
       const message = getRevenueCatErrorMessage(reason);
       if (message !== "Compra cancelada.") setError(message);
       else setMessage(message);
@@ -153,6 +156,7 @@ export function PremiumScreen({ navigation }: Props) {
       const result = await restorePremiumPurchases(user.id);
       await refreshBackendAfterRevenueCatChange(result.customerInfoHasPremium);
     } catch (reason) {
+      logRevenueCatDiagnostic("restore-purchases", reason);
       setError(getRevenueCatErrorMessage(reason));
     } finally {
       setPurchaseLoading(null);

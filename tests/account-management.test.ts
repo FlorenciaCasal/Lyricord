@@ -14,12 +14,28 @@ test("web and mobile registration share normalized validation rules", () => {
 });
 
 test("native registration no longer opens the web registration URL", () => {
+  const app = readFileSync(new URL("../mobile/App.tsx", import.meta.url), "utf8");
   const login = readFileSync(new URL("../mobile/src/screens/LoginScreen.tsx", import.meta.url), "utf8");
   const register = readFileSync(new URL("../mobile/src/screens/RegisterScreen.tsx", import.meta.url), "utf8");
   assert.match(login, /navigate\("Register"/);
   assert.doesNotMatch(login, /openURL\(registrationUrl\)/);
   assert.match(register, /signUp\(/);
   assert.match(register, /Acepto los términos de uso y la política de privacidad/);
+  assert.match(app, /headerBackTitle: "Volver"/);
+  assert.match(register, /KeyboardAvoidingView/);
+  assert.match(register, /keyboardVerticalOffset=.*headerHeight/);
+});
+
+test("authenticated empty library hides guest-only copy and production hides DEV controls", () => {
+  const library = readFileSync(new URL("../mobile/src/screens/LibraryScreen.tsx", import.meta.url), "utf8");
+  const syncControl = readFileSync(
+    new URL("../mobile/src/components/DevelopmentSongSyncControl.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(library, /user\s*\?\s*"Pegá una letra con acordes o escribila\."/);
+  assert.match(library, /\{__DEV__ && user \?/);
+  assert.match(library, /\{__DEV__ \?/);
+  assert.match(syncControl, /if \(!__DEV__/);
 });
 
 test("account deletion has durable external cleanup and refresh-token tombstones", () => {
