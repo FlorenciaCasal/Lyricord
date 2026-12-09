@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import {
@@ -42,27 +43,50 @@ export async function createMobileSession(userId: string) {
 
 export async function rotateMobileSession(refreshToken: string) {
   const tokenHash = hashMobileRefreshToken(refreshToken);
-  const session = await prisma.mobileSession.findUnique({
-    where: { tokenHash },
-    select: { id: true, userId: true, expiresAt: true, revokedAt: true },
-  });
-  if (!session || session.revokedAt || session.expiresAt <= new Date()) return null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await prisma.$transaction(async (transaction) => {
+        const session = await transaction.mobileSession.findUnique({
+          where: { tokenHash },
+          select: { id: true, userId: true, expiresAt: true, revokedAt: true },
+        });
+        if (!session) {
+          const deleted = await transaction.deletedMobileSession.findUnique({
+            where: { tokenHash },
+            select: { accountDeletionRequest: { select: { userId: true } } },
+          });
+          return deleted
+            ? { status: "account-deleted" as const, ownerUserId: deleted.accountDeletionRequest.userId }
+            : { status: "invalid" as const };
+        }
+        if (session.revokedAt || session.expiresAt <= new Date()) return { status: "invalid" as const };
 
-  const nextRefreshToken = createMobileRefreshToken();
-  const nextTokenHash = hashMobileRefreshToken(nextRefreshToken);
-  const nextExpiresAt = getMobileRefreshTokenExpiresAt();
-  const rotated = await prisma.mobileSession.updateMany({
-    where: { id: session.id, tokenHash, revokedAt: null },
-    data: { tokenHash: nextTokenHash, expiresAt: nextExpiresAt },
-  });
-  if (rotated.count !== 1) return null;
+        const nextRefreshToken = createMobileRefreshToken();
+        const nextTokenHash = hashMobileRefreshToken(nextRefreshToken);
+        const nextExpiresAt = getMobileRefreshTokenExpiresAt();
+        const rotated = await transaction.mobileSession.updateMany({
+          where: { id: session.id, tokenHash, revokedAt: null },
+          data: { tokenHash: nextTokenHash, expiresAt: nextExpiresAt },
+        });
+        if (rotated.count !== 1) return { status: "invalid" as const };
 
-  return {
-    accessToken: createMobileAccessToken(session.userId),
-    accessTokenExpiresIn: MOBILE_ACCESS_TOKEN_TTL_SECONDS,
-    refreshToken: nextRefreshToken,
-    refreshTokenExpiresAt: nextExpiresAt.toISOString(),
-  };
+        return {
+          status: "rotated" as const,
+          tokens: {
+            accessToken: createMobileAccessToken(session.userId),
+            accessTokenExpiresIn: MOBILE_ACCESS_TOKEN_TTL_SECONDS,
+            refreshToken: nextRefreshToken,
+            refreshTokenExpiresAt: nextExpiresAt.toISOString(),
+          },
+        };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      const retryable = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+      if (retryable && attempt < 2) continue;
+      throw error;
+    }
+  }
+  return { status: "invalid" as const };
 }
 
 export async function revokeMobileSession(refreshToken: string) {

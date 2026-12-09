@@ -1,5 +1,5 @@
 import { mobileApiError } from "@/lib/mobile-api/errors";
-import { getMobileUserId } from "@/lib/mobile-api/request-auth";
+import { authorizeMobileRequest } from "@/lib/mobile-api/request-auth";
 import {
   createMobileSongVersion,
   isValidSongId,
@@ -15,8 +15,9 @@ export async function GET(
   request: Request,
   context: RouteContext<"/api/v1/mobile/songs/[id]/versions">,
 ) {
-  const userId = getMobileUserId(request);
-  if (!userId) return mobileApiError(401, "UNAUTHORIZED", "Sesion invalida o vencida.");
+  const authorization = await authorizeMobileRequest(request);
+  if ("response" in authorization) return authorization.response;
+  const { userId } = authorization;
 
   const id = await getValidContextId(context);
   if (!id) return mobileApiError(400, "INVALID_REQUEST", "ID de cancion invalido.");
@@ -35,8 +36,9 @@ export async function POST(
   request: Request,
   context: RouteContext<"/api/v1/mobile/songs/[id]/versions">,
 ) {
-  const userId = getMobileUserId(request);
-  if (!userId) return mobileApiError(401, "UNAUTHORIZED", "Sesion invalida o vencida.");
+  const authorization = await authorizeMobileRequest(request);
+  if ("response" in authorization) return authorization.response;
+  const { userId } = authorization;
 
   const id = await getValidContextId(context);
   if (!id) return mobileApiError(400, "INVALID_REQUEST", "ID de cancion invalido.");

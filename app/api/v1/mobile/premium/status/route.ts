@@ -1,10 +1,11 @@
 import { mobileApiError } from "@/lib/mobile-api/errors";
-import { getMobileUserId } from "@/lib/mobile-api/request-auth";
+import { authorizeMobileRequest } from "@/lib/mobile-api/request-auth";
 import { getPremiumStatusForUser } from "@/lib/premium/entitlements";
 
 export async function GET(request: Request) {
-  const userId = getMobileUserId(request);
-  if (!userId) return mobileApiError(401, "UNAUTHORIZED", "Sesion invalida o vencida.");
+  const authorization = await authorizeMobileRequest(request);
+  if ("response" in authorization) return authorization.response;
+  const { userId } = authorization;
 
   try {
     const premium = await getPremiumStatusForUser(userId);

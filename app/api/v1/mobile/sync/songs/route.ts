@@ -1,13 +1,14 @@
 import { mobileApiError } from "@/lib/mobile-api/errors";
-import { getMobileUserId } from "@/lib/mobile-api/request-auth";
+import { authorizeMobileRequest } from "@/lib/mobile-api/request-auth";
 import {
   pullMobileSongSyncChanges,
   pushMobileSongSyncChanges,
 } from "@/lib/mobile-api/song-sync";
 
 export async function GET(request: Request) {
-  const userId = getMobileUserId(request);
-  if (!userId) return mobileApiError(401, "UNAUTHORIZED", "Sesion invalida o vencida.");
+  const authorization = await authorizeMobileRequest(request);
+  if ("response" in authorization) return authorization.response;
+  const { userId } = authorization;
 
   try {
     const result = await pullMobileSongSyncChanges(userId, new URL(request.url).searchParams);
@@ -27,8 +28,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const userId = getMobileUserId(request);
-  if (!userId) return mobileApiError(401, "UNAUTHORIZED", "Sesion invalida o vencida.");
+  const authorization = await authorizeMobileRequest(request);
+  if ("response" in authorization) return authorization.response;
+  const { userId } = authorization;
 
   try {
     const payload = await request.json().catch(() => null);

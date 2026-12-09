@@ -13,6 +13,8 @@ type AutomaticSongSyncContextValue = {
   notifyOwnershipLinked(): void;
   notifyConflictResolved(): void;
   notifyLibraryFocused(): void;
+  suspendForAccountDeletion(): void;
+  resumeAfterAccountDeletionFailure(ownerUserId: string): void;
 };
 
 const AutomaticSongSyncContext = createContext<AutomaticSongSyncContextValue | null>(null);
@@ -76,9 +78,11 @@ export function AutomaticSongSyncProvider({
   const notifyLibraryFocused = useCallback(() => {
     coordinator.requestSync("library-focus", true);
   }, [coordinator]);
+  const suspendForAccountDeletion = useCallback(() => coordinator.setOwner(null), [coordinator]);
+  const resumeAfterAccountDeletionFailure = useCallback((ownerUserId: string) => coordinator.setOwner(ownerUserId), [coordinator]);
   const value = useMemo<AutomaticSongSyncContextValue>(
-    () => ({ state, notifyOwnershipLinked, notifyConflictResolved, notifyLibraryFocused }),
-    [notifyConflictResolved, notifyLibraryFocused, notifyOwnershipLinked, state],
+    () => ({ state, notifyOwnershipLinked, notifyConflictResolved, notifyLibraryFocused, suspendForAccountDeletion, resumeAfterAccountDeletionFailure }),
+    [notifyConflictResolved, notifyLibraryFocused, notifyOwnershipLinked, resumeAfterAccountDeletionFailure, state, suspendForAccountDeletion],
   );
 
   return <AutomaticSongSyncContext.Provider value={value}>{children}</AutomaticSongSyncContext.Provider>;

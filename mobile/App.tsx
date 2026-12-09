@@ -22,6 +22,8 @@ import type { SongSyncConflictController } from "./src/data/songs/sync/SongSyncC
 import { ChordLabScreen } from "./src/screens/ChordLabScreen";
 import { LibraryScreen } from "./src/screens/LibraryScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
+import { RegisterScreen } from "./src/screens/RegisterScreen";
+import { AccountScreen } from "./src/screens/AccountScreen";
 import { PremiumScreen } from "./src/screens/PremiumScreen";
 import { SongDetailScreen } from "./src/screens/SongDetailScreen";
 import { SongFormScreen } from "./src/screens/SongFormScreen";
@@ -90,6 +92,16 @@ function RootNavigator() {
       >
         <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+        <Stack.Screen
+          name="Register"
+          component={RegisterScreen}
+          options={{
+            title: "Crear cuenta",
+            headerBackTitle: "Volver",
+            headerBackButtonDisplayMode: "default",
+          }}
+        />
+        <Stack.Screen name="Account" component={AccountScreen} options={{ title: "Mi cuenta" }} />
         <Stack.Screen name="Library" component={LibraryScreen} options={{ title: "Musum" }} />
         <Stack.Screen name="Premium" component={PremiumScreen} options={{ title: "Premium" }} />
         <Stack.Screen
@@ -110,7 +122,7 @@ function RootNavigator() {
 }
 
 function AppWithLocalSongs() {
-  const { premium, user } = useAuth();
+  const { completeDeletedAccountCleanup, deletedAccountOwnerId, premium, user } = useAuth();
   const [localSongRepository, setLocalSongRepository] = useState<LocalSongRepository | null>(null);
   const [manualSyncController, setManualSyncController] = useState<ManualSongSyncController | null>(null);
   const [automaticSyncCoordinator, setAutomaticSyncCoordinator] = useState<AutomaticSongSyncCoordinator | null>(null);
@@ -144,6 +156,18 @@ function AppWithLocalSongs() {
       openedCoordinator?.dispose();
     };
   }, []);
+
+  useEffect(() => {
+    if (!deletedAccountOwnerId || !localSongRepository || !automaticSyncCoordinator) return;
+    let cancelled = false;
+    automaticSyncCoordinator.setOwner(null);
+    void localSongRepository.purgeOwnerData(deletedAccountOwnerId)
+      .then(() => cancelled ? undefined : completeDeletedAccountCleanup(deletedAccountOwnerId))
+      .catch((reason) => {
+        if (__DEV__) console.log("[Account deletion] local cleanup pending.", { message: reason instanceof Error ? reason.message : String(reason) });
+      });
+    return () => { cancelled = true; };
+  }, [automaticSyncCoordinator, completeDeletedAccountCleanup, deletedAccountOwnerId, localSongRepository]);
 
   const songRepository = useMemo(
     () => {

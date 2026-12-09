@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
-import { getConfiguredRegistrationUrl } from "../api/config";
+import { getConfiguredPasswordResetUrl } from "../api/config";
 import { colors } from "../theme";
 import type { RootStackParamList } from "../types";
 import {
@@ -59,22 +59,21 @@ export function LoginScreen({ navigation, route }: Props) {
     }
   }
 
-  async function openCreateAccount() {
-    const registrationUrl = getConfiguredRegistrationUrl();
-    if (!registrationUrl) {
+  async function openPasswordReset() {
+    const passwordResetUrl = getConfiguredPasswordResetUrl();
+    if (!passwordResetUrl) {
       Alert.alert(
-        "Registro no disponible",
-        "El registro web no está configurado en esta versión. Si ya tenés cuenta, podés iniciar sesión.",
+        "Recuperación no disponible",
+        "La recuperación de contraseña no está configurada en esta versión.",
         [{ text: "Entendido" }],
       );
       return;
     }
-
     try {
-      await Linking.openURL(registrationUrl);
+      await Linking.openURL(passwordResetUrl);
     } catch {
       Alert.alert(
-        "No pudimos abrir el registro",
+        "No pudimos abrir la recuperación",
         "Probá de nuevo más tarde. Tus canciones siguen guardadas en este dispositivo.",
         [{ text: "Entendido" }],
       );
@@ -129,7 +128,7 @@ export function LoginScreen({ navigation, route }: Props) {
           <Pressable
             accessibilityRole="button"
             style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-            onPress={() => void openCreateAccount()}
+            onPress={() => navigation.navigate("Register", { fromLibrary: openedFromLibrary })}
           >
             <Text style={styles.buttonText}>Crear cuenta</Text>
           </Pressable>
@@ -174,8 +173,11 @@ export function LoginScreen({ navigation, route }: Props) {
           >
             {pending ? <ActivityIndicator color="#000" /> : <Text style={styles.buttonText}>Iniciar sesión</Text>}
           </Pressable>
-          <Pressable style={styles.secondaryAction} onPress={() => void openCreateAccount()} disabled={pending}>
+          <Pressable style={styles.secondaryAction} onPress={() => navigation.navigate("Register", { fromLibrary: openedFromLibrary })} disabled={pending}>
             <Text style={styles.secondaryActionText}>Crear cuenta</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryAction} onPress={() => void openPasswordReset()} disabled={pending}>
+            <Text style={styles.secondaryActionText}>Olvidé mi contraseña</Text>
           </Pressable>
         </View>
       )}

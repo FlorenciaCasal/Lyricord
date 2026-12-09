@@ -8,6 +8,9 @@ import {
   type RevenueCatOfferingLike,
   type RevenueCatPackageLike,
 } from "./revenueCatPackages";
+import { getRevenueCatErrorMessage } from "./revenueCatErrors";
+
+export { getRevenueCatErrorMessage } from "./revenueCatErrors";
 
 type PurchasesModule = {
   default: {
@@ -165,10 +168,13 @@ export async function restorePremiumPurchases(userId: string) {
   };
 }
 
-export function getRevenueCatErrorMessage(error: unknown) {
-  const maybeError = error as { userCancelled?: boolean | null; message?: string; code?: string } | null;
-  if (maybeError?.userCancelled) return "Compra cancelada.";
-  if (maybeError?.message) return maybeError.message;
-  if (typeof error === "string") return error;
-  return "No pudimos completar la operación con RevenueCat.";
+export function logRevenueCatDiagnostic(operation: string, error: unknown) {
+  if (!__DEV__) return;
+  const maybeError = error as { message?: string; code?: string } | null;
+  console.log("[RevenueCat] Operation failed.", {
+    operation,
+    code: maybeError?.code ?? "unknown",
+    message: maybeError?.message ?? (typeof error === "string" ? error : "unknown"),
+    userMessage: getRevenueCatErrorMessage(error),
+  });
 }
