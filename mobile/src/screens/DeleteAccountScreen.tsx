@@ -1,9 +1,10 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
+import { PasswordInput } from "../components/PasswordInput";
 import { useAutomaticSongSync } from "../data/songs/sync/AutomaticSongSyncProvider";
 import { colors } from "../theme";
 import type { RootStackParamList } from "../types";
@@ -17,7 +18,6 @@ export function DeleteAccountScreen({ navigation }: Props) {
   const { deleteAccount, user } = useAuth();
   const { resumeAfterAccountDeletionFailure, suspendForAccountDeletion } = useAutomaticSongSync();
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deletePromptOpen, setDeletePromptOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,23 +77,15 @@ export function DeleteAccountScreen({ navigation }: Props) {
         </View>
 
         <Text style={styles.passwordLabel}>Confirmá con tu contraseña actual</Text>
-        <View style={styles.passwordRow}>
-          <TextInput
-            style={styles.passwordInput}
-            value={password}
-            onChangeText={(value) => { setPassword(value); setError(null); }}
-            placeholder="Contraseña actual"
-            placeholderTextColor={colors.muted}
-            secureTextEntry={!showPassword}
-            autoComplete="current-password"
-            editable={!busy}
-            returnKeyType="done"
-            onSubmitEditing={confirmDeletion}
-          />
-          <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} style={styles.showButton} onPress={() => setShowPassword((value) => !value)}>
-            <Text style={styles.link}>{showPassword ? "Ocultar" : "Mostrar"}</Text>
-          </Pressable>
-        </View>
+        <PasswordInput
+          value={password}
+          onChangeText={(value) => { setPassword(value); setError(null); }}
+          placeholder="Contraseña actual"
+          autoComplete="current-password"
+          editable={!busy}
+          returnKeyType="done"
+          onSubmitEditing={confirmDeletion}
+        />
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <Pressable accessibilityRole="button" style={[styles.deleteButton, (busy || deletePromptOpen) && styles.disabled]} disabled={busy || deletePromptOpen} onPress={confirmDeletion}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.deleteText}>Eliminar mi cuenta</Text>}
@@ -115,9 +107,6 @@ const styles = StyleSheet.create({
   subscriptionLink: { minHeight: 44, alignSelf: "flex-start", justifyContent: "center" },
   link: { color: colors.green, fontWeight: "700", textDecorationLine: "underline" },
   passwordLabel: { color: colors.text, fontSize: 16, fontWeight: "700" },
-  passwordRow: { flexDirection: "row", minHeight: 52, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.surface, alignItems: "center" },
-  passwordInput: { flex: 1, minHeight: 50, color: colors.text, paddingHorizontal: 14, fontSize: 16 },
-  showButton: { minWidth: 76, minHeight: 44, alignItems: "center", justifyContent: "center" },
   deleteButton: { minHeight: 52, borderRadius: 12, backgroundColor: colors.danger, alignItems: "center", justifyContent: "center" },
   deleteText: { color: "#fff", fontWeight: "800", fontSize: 16 },
   disabled: { opacity: 0.6 },
