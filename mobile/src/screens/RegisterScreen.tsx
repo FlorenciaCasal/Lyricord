@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
+import { PasswordInput } from "../components/PasswordInput";
 import { colors } from "../theme";
 import type { RootStackParamList } from "../types";
 import { PREMIUM_PRIVACY_URL, PREMIUM_TERMS_URL } from "../utils/premiumLegalLinks";
@@ -28,7 +29,6 @@ export function RegisterScreen({ navigation, route }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,13 +62,8 @@ export function RegisterScreen({ navigation, route }: Props) {
       <Text style={styles.title}>Creá tu cuenta</Text>
       <Text style={styles.subtitle}>Respaldá tu repertorio y accedé desde tus dispositivos. Podés seguir usando Musum sin cuenta.</Text>
       <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={colors.muted} keyboardType="email-address" autoCapitalize="none" autoComplete="email" editable={!pending} />
-      <View style={styles.passwordRow}>
-        <TextInput style={styles.passwordInput} value={password} onChangeText={setPassword} placeholder="Contraseña" placeholderTextColor={colors.muted} secureTextEntry={!showPassword} autoComplete="new-password" editable={!pending} />
-        <Pressable accessibilityRole="button" onPress={() => setShowPassword((value) => !value)} style={styles.showButton}>
-          <Text style={styles.showButtonText}>{showPassword ? "Ocultar" : "Mostrar"}</Text>
-        </Pressable>
-      </View>
-      <TextInput style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Repetí la contraseña" placeholderTextColor={colors.muted} secureTextEntry={!showPassword} autoComplete="new-password" editable={!pending} />
+      <PasswordInput value={password} onChangeText={setPassword} placeholder="Contraseña" autoComplete="new-password" editable={!pending} />
+      <PasswordInput value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Repetí la contraseña" autoComplete="new-password" editable={!pending} visibilityLabel="confirmación de contraseña" />
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acceptTerms }} onPress={() => setAcceptTerms((value) => !value)} style={styles.checkboxRow}>
         <View style={[styles.checkbox, acceptTerms && styles.checkboxChecked]}><Text style={styles.checkmark}>{acceptTerms ? "✓" : ""}</Text></View>
         <Text style={styles.checkboxText}>Acepto los términos de uso y la política de privacidad.</Text>
@@ -96,10 +91,6 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 30, fontWeight: "800" },
   subtitle: { color: colors.muted, fontSize: 16, lineHeight: 23, marginBottom: 8 },
   input: { minHeight: 52, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 16, color: colors.text, backgroundColor: colors.surface, fontSize: 16 },
-  passwordRow: { minHeight: 52, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.surface },
-  passwordInput: { flex: 1, minHeight: 50, paddingHorizontal: 16, color: colors.text, fontSize: 16 },
-  showButton: { minWidth: 76, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  showButtonText: { color: colors.green, fontWeight: "700" },
   checkboxRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
   checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: colors.muted, alignItems: "center", justifyContent: "center" },
   checkboxChecked: { backgroundColor: colors.green, borderColor: colors.green },

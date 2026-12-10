@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
 import { getConfiguredPasswordResetUrl } from "../api/config";
+import { PasswordInput } from "../components/PasswordInput";
 import { colors } from "../theme";
 import type { RootStackParamList } from "../types";
 import {
@@ -154,13 +155,11 @@ export function LoginScreen({ navigation, route }: Props) {
             autoComplete="email"
             editable={!pending}
           />
-          <TextInput
-            style={styles.input}
+          <PasswordInput
+            containerStyle={styles.passwordRow}
             value={password}
             onChangeText={setPassword}
             placeholder="Contraseña"
-            placeholderTextColor={colors.muted}
-            secureTextEntry
             autoComplete="current-password"
             editable={!pending}
             onSubmitEditing={submit}
@@ -229,6 +228,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     fontSize: 16,
   },
+  passwordRow: { borderRadius: 16, backgroundColor: colors.surfaceStrong, minHeight: 54 },
   error: { color: colors.danger, lineHeight: 20 },
   button: { minHeight: 52, borderRadius: 26, backgroundColor: colors.green, alignItems: "center", justifyContent: "center", marginTop: 4 },
   buttonPressed: { backgroundColor: colors.greenPressed },
