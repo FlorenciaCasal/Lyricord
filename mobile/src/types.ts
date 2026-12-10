@@ -54,6 +54,7 @@ export type RootStackParamList = {
   Login: { fromWelcome?: boolean; fromLibrary?: boolean; initialMode?: "access" | "form" } | undefined;
   Register: { fromLibrary?: boolean } | undefined;
   Account: undefined;
+  DeleteAccount: undefined;
   Library: undefined;
   SongDetail: { songId: string; title: string };
   SongForm:

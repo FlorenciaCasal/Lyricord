@@ -24,6 +24,7 @@ import { LibraryScreen } from "./src/screens/LibraryScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { AccountScreen } from "./src/screens/AccountScreen";
+import { DeleteAccountScreen } from "./src/screens/DeleteAccountScreen";
 import { PremiumScreen } from "./src/screens/PremiumScreen";
 import { SongDetailScreen } from "./src/screens/SongDetailScreen";
 import { SongFormScreen } from "./src/screens/SongFormScreen";
@@ -102,6 +103,7 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen name="Account" component={AccountScreen} options={{ title: "Mi cuenta" }} />
+        <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: "Eliminar cuenta", headerBackTitle: "Mi cuenta", headerBackButtonDisplayMode: "default" }} />
         <Stack.Screen name="Library" component={LibraryScreen} options={{ title: "Musum" }} />
         <Stack.Screen name="Premium" component={PremiumScreen} options={{ title: "Premium" }} />
         <Stack.Screen
