@@ -58,11 +58,24 @@ test("account deletion has durable external cleanup and refresh-token tombstones
 
 test("mobile account UI requires password and explains subscription and anonymous-song consequences", () => {
   const account = readFileSync(new URL("../mobile/src/screens/AccountScreen.tsx", import.meta.url), "utf8");
-  assert.match(account, /placeholder="Contrase.{1,2}a actual"/);
-  assert.match(account, /Las canciones an.{1,2}nimas/);
-  assert.match(account, /no cancela autom.{1,2}ticamente una suscripci.{1,2}n de Apple/);
-  assert.match(account, /Eliminar definitivamente/);
-  assert.match(account, /Administrar suscripci.{1,2}n/);
+  const deletion = readFileSync(new URL("../mobile/src/screens/DeleteAccountScreen.tsx", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../mobile/App.tsx", import.meta.url), "utf8");
+  assert.match(account, /navigate\("DeleteAccount"\)/);
+  assert.doesNotMatch(account, /deleteAccount\(/);
+  assert.match(account, /IDENTIDAD/);
+  assert.match(account, /SUSCRIPCI.{1,2}N/);
+  assert.match(account, /CUENTA/);
+  assert.match(account, /Recuper.{1,2} una suscripci.{1,2}n que ya contrataste/);
+  assert.match(account, /Gestion.{1,2} tu suscripci.{1,2}n desde Apple/);
+  assert.match(app, /name="DeleteAccount" component=\{DeleteAccountScreen\}/);
+  assert.match(deletion, /placeholder="Contrase.{1,2}a actual"/);
+  assert.match(deletion, /Las canciones an.{1,2}nimas/);
+  assert.match(deletion, /no cancela autom.{1,2}ticamente una suscripci.{1,2}n de Apple/);
+  assert.match(deletion, /Eliminar definitivamente/);
+  assert.match(deletion, /await deleteAccount\(password\)/);
+  assert.match(deletion, /suspendForAccountDeletion\(\)/);
+  assert.match(deletion, /resumeAfterAccountDeletionFailure\(ownerUserId\)/);
+  assert.match(deletion, /keyboardVerticalOffset=.*headerHeight/);
 });
 
 test("deleted RevenueCat aliases are ignored, requeued for cleanup and never attached to a new profile", () => {
