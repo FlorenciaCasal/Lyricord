@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import * as api from "../api/client";
 import { identifyRevenueCatUser, resetRevenueCatUser } from "../billing/revenueCat";
 import type { PremiumStatus, User } from "../types";
@@ -7,7 +7,7 @@ type AuthContextValue = {
   status: "loading" | "authenticated" | "unauthenticated";
   user: User | null;
   premium: PremiumStatus | null;
-  refreshPremium: () => Promise<PremiumStatus>;
+  refreshPremium: (reconcile?: boolean) => Promise<PremiumStatus>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, confirmPassword: string, acceptTerms: boolean) => Promise<void>;
   signOut: () => Promise<void>;
@@ -43,11 +43,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(null);
   const [premium, setPremium] = useState<PremiumStatus | null>(null);
   const [deletedAccountOwnerId, setDeletedAccountOwnerId] = useState<string | null>(null);
+  const currentUserIdRef = useRef<string | null>(null);
+  currentUserIdRef.current = user?.id ?? null;
 
   useEffect(() => {
     void api.getPendingDeletedAccountOwner().then(setDeletedAccountOwnerId);
     return api.onAccountDeleted((ownerUserId) => {
       setDeletedAccountOwnerId(ownerUserId);
+      currentUserIdRef.current = null;
       setUser(null);
       setPremium(null);
       setStatus("unauthenticated");
@@ -58,6 +61,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     api.restoreSession()
       .then((session) => {
+        currentUserIdRef.current = session?.user?.id ?? null;
         setUser(session?.user ?? null);
         setPremium(session?.premium ?? null);
         setStatus(session?.user ? "authenticated" : "unauthenticated");
@@ -73,14 +77,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
     user,
     premium,
     deletedAccountOwnerId,
-    async refreshPremium() {
-      const status = await api.getPremiumStatus();
-      setPremium(status);
-      return status;
+    async refreshPremium(reconcile = false) {
+      const expectedUserId = user?.id;
+      if (!expectedUserId) throw new Error("SESSION_CHANGED");
+      const premiumStatus = await api.getPremiumStatus(reconcile);
+      if (currentUserIdRef.current !== expectedUserId) throw new Error("SESSION_CHANGED");
+      setPremium(premiumStatus);
+      return premiumStatus;
     },
     async signIn(email, password) {
       const session = await api.login(email, password);
       await safelyIdentifyRevenueCatUser(session.user.id);
+      currentUserIdRef.current = session.user.id;
       setUser(session.user);
       setPremium(session.premium);
       setStatus("authenticated");
@@ -88,6 +96,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     async signUp(email, password, confirmPassword, acceptTerms) {
       const session = await api.register(email, password, confirmPassword, acceptTerms);
       await safelyIdentifyRevenueCatUser(session.user.id);
+      currentUserIdRef.current = session.user.id;
       setUser(session.user);
       setPremium(session.premium);
       setStatus("authenticated");
@@ -95,12 +104,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
     async signOut() {
       await safelyResetRevenueCatUser();
       await api.logout();
+      currentUserIdRef.current = null;
       setUser(null);
       setPremium(null);
       setStatus("unauthenticated");
     },
     async deleteAccount(password) {
       await api.deleteAccount(password);
+      currentUserIdRef.current = null;
       await safelyResetRevenueCatUser();
       setUser(null);
       setPremium(null);

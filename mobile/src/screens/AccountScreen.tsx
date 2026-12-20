@@ -1,9 +1,11 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
 import { getRevenueCatErrorMessage, logRevenueCatDiagnostic, restorePremiumPurchases } from "../billing/revenueCat";
+import { confirmPremiumAfterStoreChange } from "../billing/premiumConfirmation";
 import { colors } from "../theme";
 import type { RootStackParamList } from "../types";
 
@@ -48,7 +50,14 @@ export function AccountScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { premium, refreshPremium, signOut, user } = useAuth();
   const [busy, setBusy] = useState<"restore" | "signOut" | null>(null);
-  const [feedback, setFeedback] = useState<{ type: "error" | "success"; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "error" | "success" | "pending"; text: string } | null>(null);
+  const currentUserIdRef = useRef(user?.id ?? null);
+  currentUserIdRef.current = user?.id ?? null;
+  const refreshPremiumRef = useRef(refreshPremium);
+  refreshPremiumRef.current = refreshPremium;
+  useFocusEffect(useCallback(() => {
+    if (user?.id) void refreshPremiumRef.current().catch(() => undefined);
+  }, [user?.id]));
   const hasPremium = premium?.entitlements.premium === true;
 
   async function restorePurchases() {
@@ -57,10 +66,19 @@ export function AccountScreen({ navigation }: Props) {
     setFeedback(null);
     try {
       const result = await restorePremiumPurchases(user.id);
-      await refreshPremium();
+      const confirmation = await confirmPremiumAfterStoreChange({
+        customerInfoHasPremium: result.customerInfoHasPremium,
+        refresh: refreshPremium,
+        isCurrent: () => currentUserIdRef.current === user.id,
+      });
+      if (confirmation === "session-changed") return;
       setFeedback({
-        type: "success",
-        text: result.customerInfoHasPremium ? "Tu compra Premium quedó restaurada." : "No encontramos una suscripción Premium activa.",
+        type: confirmation === "confirmed" ? "success" : confirmation === "pending" ? "pending" : "error",
+        text: confirmation === "confirmed"
+          ? "Tu suscripción Premium está activa en esta cuenta."
+          : confirmation === "pending"
+            ? "Estamos actualizando tu suscripción. Revisá Mi cuenta en unos minutos."
+            : "No encontramos una suscripción Premium activa para restaurar.",
       });
     } catch (reason) {
       logRevenueCatDiagnostic("restore-purchases-from-account", reason);
@@ -132,7 +150,10 @@ export function AccountScreen({ navigation }: Props) {
             />
           ) : null}
         </View>
-        {feedback ? <Text accessibilityRole="alert" style={feedback.type === "error" ? styles.error : styles.message}>{feedback.text}</Text> : null}
+        <Text style={styles.restoreExplanation}>
+          Restaurar puede trasladar una suscripción activa a esta cuenta de Musum. No recupera ni transfiere canciones de otra cuenta.
+        </Text>
+        {feedback ? <Text accessibilityRole="alert" style={feedback.type === "error" ? styles.error : feedback.type === "pending" ? styles.pending : styles.message}>{feedback.text}</Text> : null}
       </View>
 
       <View style={styles.section}>
@@ -176,4 +197,6 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.55 },
   error: { color: colors.danger, marginHorizontal: 4 },
   message: { color: colors.green, marginHorizontal: 4 },
+  pending: { color: colors.muted, marginHorizontal: 4 },
+  restoreExplanation: { color: colors.muted, fontSize: 12, lineHeight: 17, marginHorizontal: 4 },
 });

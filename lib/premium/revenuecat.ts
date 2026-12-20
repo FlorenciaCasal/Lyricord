@@ -1,25 +1,23 @@
 import {
+  applyRevenueCatWebhookEvent,
   findUserByRevenueCatAppUserId,
-  getRevenueCatEntitlementCheckpoint,
-  upsertRevenueCatEntitlement,
   isDeletedRevenueCatAppUserId,
 } from "@/lib/premium/entitlements";
 import {
-  deriveRevenueCatEntitlementStatus,
   getRevenueCatCandidateAppUserIds,
   hasRevenueCatPremiumEntitlement,
   REVENUECAT_PREMIUM_ENTITLEMENT_ID,
-  revenueCatDateFromMs,
-  revenueCatStringOrNull,
-  shouldApplyRevenueCatEvent,
   type RevenueCatWebhookPayload,
 } from "@/lib/premium/revenuecat-rules";
 import { requeueRevenueCatDeletionForAppUserIds } from "@/lib/account-deletion/revenuecat";
+import { getTransferUserIds } from "./revenuecat-transfer-rules";
+import { reconcileRevenueCatCustomers } from "./revenuecat-reconciliation";
 
 export type { RevenueCatWebhookEvent, RevenueCatWebhookPayload } from "@/lib/premium/revenuecat-rules";
 
 export type RevenueCatProcessResult =
   | { processed: true; userId: string; entitlementId: string; status: string }
+  | { processed: true; type: "transfer"; reconciled: number }
   | {
       processed: false;
       reason:
@@ -36,6 +34,21 @@ export async function processRevenueCatWebhookPayload(
 ): Promise<RevenueCatProcessResult> {
   const event = payload.event;
   if (!event || typeof event !== "object") return { processed: false, reason: "invalid-payload" };
+  if (event.type === "TRANSFER") {
+    const transfer = getTransferUserIds(event);
+    if (!transfer) return { processed: false, reason: "invalid-payload" };
+    const result = await reconcileRevenueCatCustomers(
+      [...transfer.from, ...transfer.to],
+      typeof event.id === "string" ? event.id : null,
+      "TRANSFER",
+      fetch,
+      new Map(),
+      transfer.to,
+    );
+    return result.reconciled
+      ? { processed: true, type: "transfer", reconciled: result.reconciled }
+      : { processed: false, reason: "not-premium-entitlement" };
+  }
   if (!hasRevenueCatPremiumEntitlement(event)) return { processed: false, reason: "not-premium-entitlement" };
 
   const appUserIds = getRevenueCatCandidateAppUserIds(event);
@@ -54,29 +67,20 @@ export async function processRevenueCatWebhookPayload(
   // aliases de una cuenta eliminada, pero nunca debe volver a asociar ese ID
   // técnico antiguo al perfil nuevo.
   const appUserId = user.id;
-  const checkpoint = await getRevenueCatEntitlementCheckpoint(user.id, REVENUECAT_PREMIUM_ENTITLEMENT_ID);
-  const eventApplication = shouldApplyRevenueCatEvent(checkpoint, event);
-  if (!eventApplication.apply) return { processed: false, reason: eventApplication.reason };
-
-  const status = deriveRevenueCatEntitlementStatus(event);
-  await upsertRevenueCatEntitlement({
-    userId: user.id,
-    appUserId,
-    entitlementId: REVENUECAT_PREMIUM_ENTITLEMENT_ID,
-    productId: revenueCatStringOrNull(event.product_id),
-    status,
-    expiresAt: revenueCatDateFromMs(event.expiration_at_ms),
-    environment: revenueCatStringOrNull(event.environment),
-    originalTransactionId: revenueCatStringOrNull(event.original_transaction_id),
-    lastEventId: revenueCatStringOrNull(event.id),
-    lastEventType: revenueCatStringOrNull(event.type),
-    lastEventAt: revenueCatDateFromMs(event.event_timestamp_ms),
-  });
+  const application = await applyRevenueCatWebhookEvent(appUserId, event);
+  if (!application.applied) {
+    if (application.reason === "missing-user") {
+      const deleted = await isDeletedRevenueCatAppUserId(user.id);
+      if (deleted) await requeueRevenueCatDeletionForAppUserIds([user.id]);
+      return { processed: false, reason: deleted ? "deleted-account" : "missing-user" };
+    }
+    return { processed: false, reason: application.reason };
+  }
 
   return {
     processed: true,
     userId: user.id,
     entitlementId: REVENUECAT_PREMIUM_ENTITLEMENT_ID,
-    status,
+    status: application.status,
   };
 }

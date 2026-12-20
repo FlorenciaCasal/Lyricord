@@ -322,8 +322,8 @@ export async function pushSongSyncChanges(changes: SongSyncPushOperation[]) {
   return (await response.json()) as SongSyncPushResponse;
 }
 
-export async function getPremiumStatus() {
-  const response = await authenticatedFetch("/api/v1/mobile/premium/status");
+export async function getPremiumStatus(reconcile = false) {
+  const response = await authenticatedFetch(`/api/v1/mobile/premium/status${reconcile ? "?reconcile=1" : ""}`);
   return (await response.json()) as PremiumStatus;
 }
 
