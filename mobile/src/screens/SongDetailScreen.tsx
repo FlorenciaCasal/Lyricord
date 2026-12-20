@@ -4,7 +4,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import * as Sharing from "expo-sharing";
 import * as SecureStore from "expo-secure-store";
-import { ActivityIndicator, Alert, AppState, type AppStateStatus, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, type AppStateStatus, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSongRepository } from "../data/songs";
@@ -33,6 +33,7 @@ import { transposeChordName, transposeSongText } from "../music/transpose";
 import { colors } from "../theme";
 import type { RootStackParamList, SongDetail } from "../types";
 import { getSongDisplayMeta, getSongDisplayTitle } from "../utils/songDisplay";
+import { FOLLOW_HELP_DESCRIPTION, FOLLOW_HELP_KEY, FOLLOW_HELP_TITLE, shouldRestoreAutoFollow } from "../utils/followHelp";
 
 type Props = NativeStackScreenProps<RootStackParamList, "SongDetail">;
 
@@ -76,6 +77,9 @@ export function SongDetailScreen({ navigation, route }: Props) {
   const audioSessionActiveRef = useRef(false);
   const listeningRef = useRef(false);
   const startingRef = useRef(false);
+  const followHelpSeenRef = useRef(false);
+  const followHelpOpenRef = useRef(false);
+  const followHelpOnAcknowledgedRef = useRef<(() => void) | null>(null);
   const lastScrolledLineRef = useRef(-1);
   const lastAutomaticScrollYRef = useRef(-1);
   const currentScrollYRef = useRef(0);
@@ -105,6 +109,7 @@ export function SongDetailScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [preferenceLoaded, setPreferenceLoaded] = useState(false);
   const [autoFollowEnabled, setAutoFollowEnabled] = useState(false);
+  const [followHelpVisible, setFollowHelpVisible] = useState(false);
   const [temporarilyPaused, setTemporarilyPaused] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
@@ -161,10 +166,12 @@ export function SongDetailScreen({ navigation, route }: Props) {
   }, [route.params.songId]);
 
   useEffect(() => {
-    SecureStore.getItemAsync(AUTO_FOLLOW_KEY)
-      .then((value) => {
-        setAutoFollowEnabled(value !== "permission-denied");
+    Promise.all([SecureStore.getItemAsync(AUTO_FOLLOW_KEY), SecureStore.getItemAsync(FOLLOW_HELP_KEY)])
+      .then(([preference, helpSeen]) => {
+        followHelpSeenRef.current = helpSeen === "true";
+        setAutoFollowEnabled(shouldRestoreAutoFollow(preference, followHelpSeenRef.current));
       })
+      .catch(() => setAutoFollowEnabled(false))
       .finally(() => setPreferenceLoaded(true));
   }, []);
 
@@ -1469,6 +1476,37 @@ export function SongDetailScreen({ navigation, route }: Props) {
     setAutoFollowEnabled(true);
   }
 
+  function showFollowHelp(onAcknowledged?: () => void) {
+    if (followHelpOpenRef.current) return;
+    followHelpOpenRef.current = true;
+    followHelpOnAcknowledgedRef.current = onAcknowledged ?? null;
+    setFollowHelpVisible(true);
+  }
+
+  function acknowledgeFollowHelp() {
+    if (!followHelpOpenRef.current) return;
+    followHelpOpenRef.current = false;
+    setFollowHelpVisible(false);
+    const onAcknowledged = followHelpOnAcknowledgedRef.current;
+    followHelpOnAcknowledgedRef.current = null;
+    if (!followHelpSeenRef.current) {
+      followHelpSeenRef.current = true;
+      void SecureStore.setItemAsync(FOLLOW_HELP_KEY, "true")
+        .catch((reason) => logFollowError("saveFollowHelpSeen", reason))
+        .finally(() => onAcknowledged?.());
+      return;
+    }
+    onAcknowledged?.();
+  }
+
+  function requestAutoFollow() {
+    if (!followHelpSeenRef.current) {
+      showFollowHelp(() => void enableAutoFollow());
+      return;
+    }
+    void enableAutoFollow();
+  }
+
   async function disableAutoFollow() {
     setAutoFollowEnabled(false);
     setTemporarilyPaused(false);
@@ -1583,6 +1621,7 @@ export function SongDetailScreen({ navigation, route }: Props) {
   if (loading || !song) return <View style={styles.center}><ActivityIndicator color={colors.green} size="large" /></View>;
 
   return (
+    <>
     <ScrollView
       ref={scrollRef}
       style={styles.root}
@@ -1627,9 +1666,20 @@ export function SongDetailScreen({ navigation, route }: Props) {
       >
         <View style={styles.followHeader}>
           <View style={styles.followTextBlock}>
-            <Text style={[styles.followTitle, autoFollowEnabled && styles.followTitleActive]}>
-              {autoFollowEnabled ? "● Escuchando" : "Seguimiento"}
-            </Text>
+            <View style={styles.followLabelRow}>
+              <Text style={[styles.followTitle, autoFollowEnabled && styles.followTitleActive]}>
+                {autoFollowEnabled ? "● Escuchando" : "Seguimiento"}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Información sobre el seguimiento"
+                accessibilityHint="Explica cómo preparar tu canción para usar el micrófono"
+                onPress={() => showFollowHelp()}
+                style={styles.followHelpButton}
+              >
+                <Text style={styles.followHelpIcon}>ⓘ</Text>
+              </Pressable>
+            </View>
             <Text style={styles.followHint} numberOfLines={1}>
               {autoFollowEnabled
                 ? manualRepositionStatus === "searching"
@@ -1650,9 +1700,11 @@ export function SongDetailScreen({ navigation, route }: Props) {
             style={[styles.followToggle, autoFollowEnabled && styles.followToggleActive]}
             onPress={() => {
               if (autoFollowEnabled) void disableAutoFollow();
-              else void enableAutoFollow();
+              else requestAutoFollow();
             }}
-            disabled={!canAutoFollow}
+            disabled={!canAutoFollow || !preferenceLoaded}
+            accessibilityRole="button"
+            accessibilityLabel={autoFollowEnabled ? "Desactivar seguimiento" : "Activar seguimiento"}
           >
             <Text style={[styles.followToggleText, autoFollowEnabled && styles.followToggleTextActive]}>
               {autoFollowEnabled ? "Desactivar" : "Activar"}
@@ -1786,6 +1838,19 @@ export function SongDetailScreen({ navigation, route }: Props) {
       {song.notes ? <><Text style={styles.section}>NOTAS</Text><View style={styles.notes}><Text style={styles.notesText}>{song.notes}</Text></View></> : null}
 
     </ScrollView>
+    <Modal visible={followHelpVisible} transparent animationType="fade" onRequestClose={() => {}}>
+      <ScrollView style={styles.followHelpOverlay} contentContainerStyle={styles.followHelpOverlayContent}>
+        <View style={styles.followHelpDialog} accessibilityViewIsModal>
+          <View style={styles.followHelpAccent} />
+          <Text accessibilityRole="header" style={styles.followHelpDialogTitle}>{FOLLOW_HELP_TITLE}</Text>
+          <Text style={styles.followHelpDialogDescription}>{FOLLOW_HELP_DESCRIPTION}</Text>
+          <Pressable accessibilityRole="button" onPress={acknowledgeFollowHelp} style={styles.followHelpConfirm}>
+            <Text style={styles.followHelpConfirmText}>Entendido</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </Modal>
+    </>
   );
 }
 
@@ -1831,8 +1896,19 @@ const styles = StyleSheet.create({
   followCard: { borderWidth: 1, borderColor: "rgba(148, 163, 184, 0.18)", borderRadius: 18, backgroundColor: "rgba(15, 23, 42, 0.78)", paddingHorizontal: 12, paddingVertical: 9, marginTop: 12 },
   followHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   followTextBlock: { flex: 1, minWidth: 0 },
-  followTitle: { color: colors.text, fontWeight: "900", fontSize: 15 },
+  followLabelRow: { flexDirection: "row", alignItems: "center", minWidth: 0 },
+  followTitle: { color: colors.text, fontWeight: "900", fontSize: 15, flexShrink: 1 },
   followTitleActive: { color: colors.green },
+  followHelpButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  followHelpIcon: { color: colors.muted, fontSize: 19, fontWeight: "700" },
+  followHelpOverlay: { flex: 1, backgroundColor: "rgba(2, 6, 23, 0.82)" },
+  followHelpOverlayContent: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 32 },
+  followHelpDialog: { width: "100%", maxWidth: 420, alignSelf: "center", borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 24 },
+  followHelpAccent: { width: 48, height: 4, borderRadius: 2, backgroundColor: colors.greenPressed, marginBottom: 18 },
+  followHelpDialogTitle: { color: colors.text, fontSize: 21, lineHeight: 28, fontWeight: "900" },
+  followHelpDialogDescription: { color: colors.muted, fontSize: 16, lineHeight: 24, marginTop: 10 },
+  followHelpConfirm: { minHeight: 48, borderRadius: 14, backgroundColor: colors.greenPressed, alignItems: "center", justifyContent: "center", marginTop: 24, paddingHorizontal: 16 },
+  followHelpConfirmText: { color: colors.background, fontSize: 16, fontWeight: "900" },
   followHint: { color: colors.muted, marginTop: 1, fontSize: 12 },
   followToggle: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, minWidth: 88, alignItems: "center" },
   followToggleActive: { backgroundColor: colors.greenPressed, borderColor: colors.greenPressed },
