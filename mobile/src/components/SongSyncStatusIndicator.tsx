@@ -1,30 +1,19 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useAutomaticSongSync } from "../data/songs";
 import { colors } from "../theme";
+import { getSongSyncStatusMessage } from "./songSyncStatusPresentation";
 
 export function SongSyncStatusIndicator() {
   const { state } = useAutomaticSongSync();
 
-  if (state.status === "idle") return null;
-
-  const message = state.status === "syncing"
-    ? "Guardando respaldo..."
-    : state.status === "offline"
-      ? state.pending > 0 ? "Sin conexión · se respaldará cuando vuelva" : null
-      : state.status === "pending"
-        ? state.pending > 0 ? "Cambios guardados en este dispositivo" : null
-        : state.status === "attention"
-          ? "Hay un cambio para revisar"
-          : state.pending > 0
-            ? "No pudimos respaldar los cambios todavía"
-            : null;
-
-  if (!message) return null;
+  const message = getSongSyncStatusMessage(state);
   const attention = state.status === "attention" || state.status === "error";
   return (
     <View accessibilityLiveRegion="polite" style={styles.container}>
-      <View style={[styles.dot, attention && styles.dotAttention]} />
-      <Text style={[styles.text, attention && styles.textAttention]}>{message}</Text>
+      {message ? <>
+        <View style={[styles.dot, attention && styles.dotAttention]} />
+        <Text style={[styles.text, attention && styles.textAttention]}>{message}</Text>
+      </> : null}
     </View>
   );
 }

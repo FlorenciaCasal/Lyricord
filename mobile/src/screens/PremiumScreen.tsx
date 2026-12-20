@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useFocusEffect } from "@react-navigation/native";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../auth/AuthContext";
 import {
@@ -11,6 +12,7 @@ import {
   restorePremiumPurchases,
 } from "../billing/revenueCat";
 import type { RevenueCatPackageLike } from "../billing/revenueCatPackages";
+import { confirmPremiumAfterStoreChange } from "../billing/premiumConfirmation";
 import { colors } from "../theme";
 import type { RootStackParamList } from "../types";
 import { canStartPremiumPurchase, PREMIUM_AUTH_REQUIRED_MESSAGE } from "../utils/authGates";
@@ -75,6 +77,13 @@ function PlanCard({
 
 export function PremiumScreen({ navigation }: Props) {
   const { premium, refreshPremium, user } = useAuth();
+  const currentUserIdRef = useRef(user?.id ?? null);
+  currentUserIdRef.current = user?.id ?? null;
+  const refreshPremiumRef = useRef(refreshPremium);
+  refreshPremiumRef.current = refreshPremium;
+  useFocusEffect(useCallback(() => {
+    if (user?.id) void refreshPremiumRef.current().catch(() => undefined);
+  }, [user?.id]));
   const isPremium = premium?.entitlements.premium ?? false;
   const [monthlyPackage, setMonthlyPackage] = useState<RevenueCatPackageLike | null>(null);
   const [annualPackage, setAnnualPackage] = useState<RevenueCatPackageLike | null>(null);
@@ -113,13 +122,18 @@ export function PremiumScreen({ navigation }: Props) {
     void loadOfferings();
   }, [loadOfferings]);
 
-  async function refreshBackendAfterRevenueCatChange(customerInfoHasPremium: boolean) {
-    await refreshPremium();
-    setMessage(
-      customerInfoHasPremium
-        ? "Compra registrada. El plan puede tardar unos segundos en actualizarse."
-        : "La operación terminó, pero todavía no encontramos un plan Premium activo.",
-    );
+  async function refreshBackendAfterRevenueCatChange(customerInfoHasPremium: boolean, userId: string, action: "purchase" | "restore") {
+    const confirmation = await confirmPremiumAfterStoreChange({
+      customerInfoHasPremium,
+      refresh: refreshPremium,
+      isCurrent: () => currentUserIdRef.current === userId,
+    });
+    if (confirmation === "session-changed") return;
+    if (confirmation === "confirmed") setMessage("Tu suscripción Premium está activa en esta cuenta.");
+    else if (confirmation === "pending") setMessage("Estamos actualizando tu suscripción. Revisá Mi cuenta en unos minutos.");
+    else setError(action === "restore"
+      ? "No encontramos una suscripción Premium activa para restaurar."
+      : "No encontramos una suscripción Premium activa todavía.");
   }
 
   async function purchase(kind: PurchaseKind) {
@@ -135,7 +149,7 @@ export function PremiumScreen({ navigation }: Props) {
     setMessage(null);
     try {
       const result = await purchasePremiumPackage(user.id, selectedPackage);
-      await refreshBackendAfterRevenueCatChange(result.customerInfoHasPremium);
+      await refreshBackendAfterRevenueCatChange(result.customerInfoHasPremium, user.id, "purchase");
     } catch (reason) {
       logRevenueCatDiagnostic(`purchase-${kind}`, reason);
       const message = getRevenueCatErrorMessage(reason);
@@ -154,7 +168,7 @@ export function PremiumScreen({ navigation }: Props) {
     setMessage(null);
     try {
       const result = await restorePremiumPurchases(user.id);
-      await refreshBackendAfterRevenueCatChange(result.customerInfoHasPremium);
+      await refreshBackendAfterRevenueCatChange(result.customerInfoHasPremium, user.id, "restore");
     } catch (reason) {
       logRevenueCatDiagnostic("restore-purchases", reason);
       setError(getRevenueCatErrorMessage(reason));
@@ -273,6 +287,9 @@ export function PremiumScreen({ navigation }: Props) {
       >
         <Text style={styles.restoreButtonText}>Restaurar compras</Text>
       </Pressable>
+      <Text style={styles.restoreExplanation}>
+        Restaurar puede trasladar una suscripción activa a esta cuenta de Musum. No recupera ni transfiere canciones de otra cuenta.
+      </Text>
 
       <View style={styles.legalLinks}>
         <Pressable
@@ -324,6 +341,7 @@ const styles = StyleSheet.create({
   restoreButton: { minHeight: 50, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
   restoreButtonPressed: { borderColor: colors.green },
   restoreButtonText: { color: colors.green, fontWeight: "900", textAlign: "center" },
+  restoreExplanation: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: "center" },
   legalLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 },
   legalLinkButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 10 },
   legalLinkPressed: { opacity: 0.7 },

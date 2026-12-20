@@ -6,6 +6,8 @@ export type RevenueCatWebhookEvent = {
   app_user_id?: unknown;
   original_app_user_id?: unknown;
   aliases?: unknown;
+  transferred_from?: unknown;
+  transferred_to?: unknown;
   entitlement_id?: unknown;
   entitlement_ids?: unknown;
   product_id?: unknown;

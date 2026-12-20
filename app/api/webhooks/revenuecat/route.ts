@@ -44,11 +44,19 @@ export async function POST(request: Request) {
     return mobileApiError(400, "INVALID_REQUEST", "Payload invalido.");
   }
 
-  const result = await processRevenueCatWebhookPayload(payload);
-  console.log("RevenueCat webhook recibido.", {
-    result,
-    eventType: payload.event?.type,
-  });
-
-  return Response.json({ received: true, ...result });
+  try {
+    const result = await processRevenueCatWebhookPayload(payload);
+    console.log("RevenueCat webhook recibido.", {
+      result,
+      eventType: payload.event?.type,
+    });
+    return Response.json({ received: true, ...result });
+  } catch (error) {
+    // RevenueCat reintenta los webhooks que no reciben 2xx. Nunca confirmar un
+    // TRANSFER si no pudimos consultar o guardar el estado vigente de ambos Customers.
+    console.error("RevenueCat webhook: conciliación pendiente.", {
+      reason: error instanceof Error ? error.name : "unknown",
+    });
+    return mobileApiError(503, "INTERNAL_ERROR", "No pudimos actualizar la suscripción todavía.");
+  }
 }
