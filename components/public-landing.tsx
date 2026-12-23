@@ -197,8 +197,9 @@ export function PublicLanding() {
               Tu repertorio va con vos.
             </h2>
             <p className="mt-4 text-base leading-7 text-slate-300 sm:text-lg">
-              Musum llegará próximamente a App Store y Google Play. Si ya tenés
-              una cuenta, podés seguir entrando a tu biblioteca web.
+              Musum ya está disponible para iPhone y iPad. Descargala desde App
+              Store y llevá tu repertorio con vos. Si ya tenés una cuenta,
+              también podés entrar a tu biblioteca web.
             </p>
           </div>
           <div className="w-full lg:max-w-xl">

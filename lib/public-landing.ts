@@ -11,8 +11,8 @@ export const STORE_LISTINGS: readonly StoreListing[] = [
     id: "app-store",
     name: "App Store",
     eyebrow: "Para iPhone y iPad",
-    available: false,
-    url: "https://apps.apple.com/app/id6802776824",
+    available: true,
+    url: "https://apps.apple.com/app/musum/id6802776824",
   },
   {
     id: "google-play",

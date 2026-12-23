@@ -24,7 +24,7 @@ test("la landing mantiene las tres ideas principales de Musum", () => {
   assert.match(LANDING_FEATURES[2].description, /En la app móvil/);
 });
 
-test("las tiendas quedan visibles pero sin enlaces activos antes de publicarse", () => {
+test("App Store enlaza a Musum y Google Play sigue próximamente", () => {
   const appStore = STORE_LISTINGS.find(
     (listing) => listing.id === "app-store",
   );
@@ -34,12 +34,13 @@ test("las tiendas quedan visibles pero sin enlaces activos antes de publicarse",
 
   assert.ok(appStore);
   assert.ok(googlePlay);
-  assert.equal(appStore.available, false);
+  assert.equal(appStore.available, true);
   assert.equal(
     appStore.url,
-    "https://apps.apple.com/app/id6802776824",
+    "https://apps.apple.com/app/musum/id6802776824",
   );
-  assert.equal(getPublicStoreUrl(appStore), null);
+  assert.equal(getPublicStoreUrl(appStore), appStore.url);
+  assert.equal(googlePlay.available, false);
   assert.equal(getPublicStoreUrl(googlePlay), null);
 });
 
